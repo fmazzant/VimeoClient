@@ -1,9 +1,44 @@
 # Changelog
 
-All notable changes to the `Mafesoft.VimeoClient` package are documented in this file.
+All notable changes to the `Mafesoft.VimeoClient` packages (`Mafesoft.VimeoClient` and, since 3.4.2,
+`Mafesoft.VimeoClient.Extensions.DependencyInjection`) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [3.4.2] - 2026-11-18
+
+### Added
+
+- Rate limits and retry: `VimeoProperties.MaxRetries` (default 0, no retry as before), `RetryDelay` (1 s) and
+  `RetryNonIdempotentMethods` (false). With `MaxRetries > 0` the requests are retried on 429, 408, 500, 502, 503, 504,
+  network errors and timeouts, with exponential backoff and jitter, honoring `Retry-After` (up to 30 s); POST and
+  PATCH only with `RetryNonIdempotentMethods`. `result.RetryCount` reports the attempts. `result.GetRateLimit()`
+  returns a `VimeoRateLimit` (`X-RateLimit-Limit`, `-Remaining`, `-Reset`), or null without the headers.
+  ([#15](https://github.com/fmazzant/VimeoClient/issues/15))
+- Resumable uploads (tus): `client.Videos.UploadAsync(filePath | stream, parameters, progress, cancellationToken)`
+  creates the video and sends the file in chunks (`VimeoVideos.UploadChunkSize`, 8 MB), resuming from the offset
+  received by Vimeo after a failed chunk (up to `UploadChunkRetries`, 3, in a row). `ResumeUploadAsync(uploadLink,
+  stream, ...)` continues an upload that did not complete. `VimeoUploadResult` reports `Video`, `UploadLink`, `Size`,
+  `Offset`, `IsCompleted`, `StatusCode` and `Exception`; HTTP errors are reported, not thrown. The stream must be
+  seekable. ([#14](https://github.com/fmazzant/VimeoClient/issues/14))
+- Interfaces: `IVimeo` and one interface per section (`IVimeoVideos`, `IVimeoUsers`, ...), with every public method,
+  for mocking and dependency injection. `Vimeo` implements the section properties of `IVimeo` explicitly, so the
+  existing API does not change. ([#17](https://github.com/fmazzant/VimeoClient/issues/17))
+- New package **Mafesoft.VimeoClient.Extensions.DependencyInjection**: `services.AddVimeoClient(options => ...)` or
+  `AddVimeoClient(configuration.GetSection("Vimeo"), ...)` registers `VimeoProperties`, `Vimeo`, `IVimeo` and every
+  section interface as singletons (`TryAdd`, so a fake registered before is kept). ([#17](https://github.com/fmazzant/VimeoClient/issues/17))
+- Nullable reference types: the packages are annotated. The fields of the Vimeo responses, the optional parameters and
+  the results that can be missing (`Pagination.Next()` / `Previous()` on the last / first page, `GetRateLimit()`,
+  `VimeoUploadResult.Video`, ...) are nullable. No runtime change; applications with nullable enabled get warnings
+  where they read a response field without checking it. ([#18](https://github.com/fmazzant/VimeoClient/issues/18))
+
+### Changed
+
+- The default branch is `main` (was `master`).
+- NuGet publishing packs both packages, checks that they have the same version and creates the GitHub Release of the
+  tag with the notes of this file.
+- Dependabot: grouped minor and patch NuGet updates, major updates ignored. `Mafesoft.RestClient` updated.
 
 ## [3.4.1] - 2026-11-14
 
