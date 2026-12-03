@@ -6,6 +6,16 @@ All notable changes to the `Mafesoft.VimeoClient` packages (`Mafesoft.VimeoClien
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.3] - 2026-12-03
+
+No changes to the library code: same features as 3.4.2.
+
+### Changed
+
+- `Mafesoft.RestClient` 3.2.1 (was 3.2.0), which brings Microsoft.Extensions 10.0.15.
+- `Mafesoft.VimeoClient.Extensions.DependencyInjection`: `Microsoft.Extensions.DependencyInjection.Abstractions` and
+  `Microsoft.Extensions.Configuration.Binder` 10.0.15 (were 10.0.14).
+
 ## [3.4.2] - 2026-11-18
 
 ### Added
