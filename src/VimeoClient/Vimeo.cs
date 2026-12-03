@@ -169,7 +169,7 @@ namespace Mafesoft.VimeoClient
             {
                 if (string.IsNullOrEmpty(Properties.AccessToken))
                 {
-                    throw new ArgumentNullException("AccessToken is empty or null. Call the client credentials grant or the authorization code grant to get the access token");
+                    throw new VimeoMissingAccessTokenException();
                 }
 
                 return new AuthenticationHeaderValue("Bearer", Properties.AccessToken);

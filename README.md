@@ -27,6 +27,7 @@ If VimeoClient is useful to you, consider [supporting the project](#support). â˜
 | Dependency injection and interfaces | `services.AddVimeoClient(...)` from code or configuration; `IVimeo` and an interface for every section to mock the client. See [Dependency injection](#dependency-injection) |
 | Resumable upload | `UploadAsync` uploads a file with the tus approach: chunks, progress, resume after an error or with `ResumeUploadAsync`. See [Upload a video](#upload-a-video) |
 | Rate limits and retry | Optional retry of 429 and transient errors with backoff and `Retry-After`; `GetRateLimit()` reads the `X-RateLimit-*` headers. See [Rate limits and retry](#rate-limits-and-retry) |
+| Typed errors | The methods report the errors in the result; `GetVimeoError()` reads the Vimeo error and `EnsureVimeoSuccess()` throws a `VimeoException` with the status code and the error code. See [Errors](#errors) |
 | Latest Vimeo features | Chapters, animated thumbnails, AI (questions, metadata, dubbing), audio tracks, transcripts, trimming, live scenes and destinations, analytics, webhooks, team custom metadata. See [Videos: chapters, animated thumbnails, AI](#videos-chapters-animated-thumbnails-ai) |
 | Tested | xUnit tests on every target framework against a fake HTTP handler, run on every push and pull request. See [Tests](#tests) |
 
@@ -231,6 +232,37 @@ if (limit?.Remaining == 0)
   executed twice. Set `RetryNonIdempotentMethods = true` to retry them too.
 - The `Retry-After` header is honored up to 30 seconds. A `429` without it is retried with the backoff delays: use
   `GetRateLimit().Reset` to wait for the end of the window yourself.
+
+## Errors
+
+The API methods do not throw: an HTTP error or an exception (network error, timeout, canceled request, missing access
+token) is in the result. Read the error that Vimeo sent with `GetVimeoError()`, or call `EnsureVimeoSuccess()` to get an
+exception instead:
+
+```c#
+var result = client.Videos.GetSpecificVideo(123);
+if (!result.IsSuccessStatusCode)
+{
+    Error? error = result.GetVimeoError();   // error, developer_message, error_code, link; null if not a Vimeo error
+    Console.WriteLine($"{(int)result.StatusCode}: {error?.ErrorMessage} ({error?.ErrorCode})");
+}
+
+try
+{
+    var video = client.Videos.GetSpecificVideo(123).EnsureVimeoSuccess().Content;
+    var me = (await client.Me.GetTheUserAsync().EnsureVimeoSuccessAsync()).Content;
+}
+catch (VimeoException e)   // HTTP error: StatusCode, ErrorCode, ErrorMessage, DeveloperMessage, Link
+{
+    Console.WriteLine($"{(int)e.StatusCode} {e.ErrorCode}: {e.DeveloperMessage}");
+}
+```
+
+- `EnsureVimeoSuccess()` throws `VimeoException` for an HTTP error status. Without a response (network error, timeout,
+  canceled request) it throws the exception of the result.
+- Without an access token the authenticated requests are not sent and the result has a
+  `VimeoMissingAccessTokenException`. It derives from `ArgumentNullException`, the exception of the previous versions.
+- The error codes are listed in the [Vimeo error codes](https://developer.vimeo.com/api/guides/error-codes) guide.
 
 ## Sections
 
