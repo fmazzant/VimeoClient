@@ -59,10 +59,23 @@ namespace Mafesoft.VimeoClient
             = string.Empty;
 
         /// <summary>
-        /// The hashes of the trusted certificates (certificate pinning).
+        /// The SHA-1 thumbprints of the trusted server certificates of <see cref="EndPoint"/> (certificate pinning).
         /// Empty: the standard TLS validation is used.
-        /// Set: the certificate must be valid and its hash must be in the list.
+        /// Set: the certificate must be valid and its thumbprint must be in the list.
         /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The thumbprint is the one of <see cref="System.Security.Cryptography.X509Certificates.X509Certificate.GetCertHashString()"/>:
+        /// the SHA-1 hash of the server (leaf) certificate as 40 hexadecimal characters, for example
+        /// <c>"A1B2C3D4E5F60718293A4B5C6D7E8F9012345678"</c>. The comparison ignores the case and the <c>:</c>, space and
+        /// <c>-</c> separators, so the fingerprint printed by OpenSSL or by a browser can be pasted as it is.
+        /// </para>
+        /// <para>
+        /// To read it: <c>openssl s_client -connect api.vimeo.com:443 -servername api.vimeo.com &lt; /dev/null | openssl x509 -noout -fingerprint -sha1</c>.
+        /// Vimeo renews its certificates: when the certificate changes and the new thumbprint is not in the list, every
+        /// request fails. Add the new thumbprint before the change, or leave the list empty.
+        /// </para>
+        /// </remarks>
         public List<string> ValidCertificates { get; set; }
             = new List<string>();
 
@@ -90,10 +103,22 @@ namespace Mafesoft.VimeoClient
         public string AcceptHeader => $"application/vnd.vimeo.*+json;version={ApiVersion}";
 
         /// <summary>
-        /// If debug is true the certificate validation is skipped. Use it only in development.
+        /// Skips the validation of the server certificate (and <see cref="ValidCertificates"/>): any certificate is
+        /// accepted, also an expired or self-signed one. Use it only in development, for example behind a debugging proxy.
+        /// False by default.
         /// </summary>
-        public bool Debug { get; set; }
+        public bool SkipCertificateValidation { get; set; }
             = false;
+
+        /// <summary>
+        /// The old name of <see cref="SkipCertificateValidation"/>: setting it sets <see cref="SkipCertificateValidation"/>.
+        /// </summary>
+        [System.Obsolete("Use SkipCertificateValidation: Debug skips the validation of the server certificate.")]
+        public bool Debug
+        {
+            get => SkipCertificateValidation;
+            set => SkipCertificateValidation = value;
+        }
 
         /// <summary>
         /// How many times a request is sent again after a transient error: 429 Too Many Requests, 408, 500, 502, 503,

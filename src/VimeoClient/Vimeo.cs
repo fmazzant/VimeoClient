@@ -33,6 +33,7 @@ namespace Mafesoft.VimeoClient
     using Mafesoft.RestClient;
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Net.Http.Headers;
     using System.Net.Security;
     using System.Text;
@@ -105,7 +106,7 @@ namespace Mafesoft.VimeoClient
             })
             .CertificateValidation((sender, cert, chain, errors) =>
             {
-                if (Properties.Debug)
+                if (Properties.SkipCertificateValidation)
                 {
                     return true;
                 }
@@ -118,10 +119,26 @@ namespace Mafesoft.VimeoClient
                     return noErrors;
                 }
 
-                var certificate = cert?.GetCertHashString();
-                var contains = certificate != null && Properties.ValidCertificates.Contains(certificate);
-                return noErrors && contains;
+                return noErrors && IsPinned(cert?.GetCertHashString(), Properties.ValidCertificates);
             }));
+
+        /// <summary>
+        /// Whether the thumbprint is in the list, ignoring the case and the ':', ' ' and '-' separators.
+        /// </summary>
+        internal static bool IsPinned(string? thumbprint, IEnumerable<string?> validCertificates)
+        {
+            if (string.IsNullOrEmpty(thumbprint))
+            {
+                return false;
+            }
+
+            var normalized = NormalizeThumbprint(thumbprint!);
+            return validCertificates.Any(valid => valid != null
+                && string.Equals(NormalizeThumbprint(valid), normalized, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string NormalizeThumbprint(string value) =>
+            new string(value.Where(c => c != ':' && c != ' ' && c != '-').ToArray()).Trim();
 
         private static readonly Lazy<System.Net.Http.HttpClient> SharedUploadHttpClient = new Lazy<System.Net.Http.HttpClient>(
             () => new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(30) });

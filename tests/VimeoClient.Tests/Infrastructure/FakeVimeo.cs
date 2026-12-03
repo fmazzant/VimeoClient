@@ -150,6 +150,6 @@ namespace Mafesoft.VimeoClient.Tests.Infrastructure
 
         protected override RestBuilder Root() => base.Root().UseHttpClient(httpClient);
 
-        protected override HttpClient UploadHttpClient => httpClient;
+        protected internal override HttpClient UploadHttpClient => httpClient;
     }
 }

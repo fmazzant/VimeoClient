@@ -77,7 +77,7 @@ var client = new Vimeo(new VimeoProperties
     AccessToken = "MyAccessToken",
     ClientSecret = "MyClientSecret",
     ClientId = "MyClientId",
-    ValidCertificates = new List<string>() { "Vimeo certs" } // optional, see Certificates
+    ValidCertificates = new List<string>() { "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678" } // optional, see Certificates
 });
 ```
 
@@ -124,9 +124,22 @@ The version of the `Mafesoft.VimeoClient` package has three numbers, for example
 
 ## Certificates
 
-- `ValidCertificates` empty: the standard TLS validation is used.
-- `ValidCertificates` set: the certificate must be valid **and** its hash must be in the list (pinning).
-- `Debug = true` skips the validation: use it only in development (default `false`).
+- `ValidCertificates` empty (default): the standard TLS validation is used.
+- `ValidCertificates` set: the certificate must be valid **and** its SHA-1 thumbprint must be in the list (pinning).
+- `SkipCertificateValidation = true` skips the validation, any certificate is accepted: use it only in development
+  (default `false`). It was called `Debug`, which still works and is obsolete.
+
+The thumbprint is the SHA-1 hash of the server certificate of `api.vimeo.com`, as returned by
+`X509Certificate.GetCertHashString()`: 40 hexadecimal characters. Case and `:`, space or `-` separators are ignored, so
+the fingerprint printed by OpenSSL or by the browser can be pasted as it is. To read it:
+
+```shell
+openssl s_client -connect api.vimeo.com:443 -servername api.vimeo.com < /dev/null | openssl x509 -noout -fingerprint -sha1
+```
+
+Vimeo renews its certificates: when the certificate changes and the new thumbprint is not in the list, every request
+fails. Add the new thumbprint before the change (the list can hold the current and the next one), or leave the list
+empty and rely on the standard validation.
 
 ## Dependency injection
 
