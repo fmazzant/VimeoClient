@@ -14,8 +14,32 @@ namespace Mafesoft.VimeoClient.Tests
             Assert.Equal("https://api.vimeo.com", properties.EndPoint);
             Assert.Equal("3.4", properties.ApiVersion);
             Assert.Equal("application/vnd.vimeo.*+json;version=3.4", properties.AcceptHeader);
-            Assert.False(properties.Debug);
+            Assert.False(properties.SkipCertificateValidation);
             Assert.Empty(properties.ValidCertificates);
+        }
+
+        [Fact]
+        public void Debug_IsTheOldNameOfSkipCertificateValidation()
+        {
+#pragma warning disable CS0618 // Debug is obsolete
+            var properties = new VimeoProperties { Debug = true };
+            Assert.True(properties.SkipCertificateValidation);
+
+            properties.SkipCertificateValidation = false;
+            Assert.False(properties.Debug);
+#pragma warning restore CS0618
+        }
+
+        [Theory]
+        [InlineData("A1B2C3D4E5F60718293A4B5C6D7E8F9012345678", "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678", true)]
+        [InlineData("A1B2C3D4E5F60718293A4B5C6D7E8F9012345678", "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", true)]
+        [InlineData("A1B2C3D4E5F60718293A4B5C6D7E8F9012345678", "A1:B2:C3:D4:E5:F6:07:18:29:3A:4B:5C:6D:7E:8F:90:12:34:56:78", true)]
+        [InlineData("A1B2C3D4E5F60718293A4B5C6D7E8F9012345678", "a1 b2 c3 d4 e5 f6 07 18 29 3a 4b 5c 6d 7e 8f 90 12 34 56 78", true)]
+        [InlineData("A1B2C3D4E5F60718293A4B5C6D7E8F9012345678", "B1B2C3D4E5F60718293A4B5C6D7E8F9012345678", false)]
+        [InlineData(null, "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678", false)]
+        public void ValidCertificates_ComparesTheThumbprintIgnoringCaseAndSeparators(string thumbprint, string pinned, bool expected)
+        {
+            Assert.Equal(expected, Vimeo.IsPinned(thumbprint, new[] { "0000", null, pinned }));
         }
 
         [Fact]
@@ -59,7 +83,9 @@ namespace Mafesoft.VimeoClient.Tests
 
             Assert.Empty(client.Handler.Requests);
             Assert.False(result.IsSuccessStatusCode);
-            Assert.IsType<ArgumentNullException>(result.Exception);
+            var exception = Assert.IsType<VimeoMissingAccessTokenException>(result.Exception);
+            Assert.IsAssignableFrom<ArgumentNullException>(exception); // the exception of the previous versions
+            Assert.Equal("AccessToken", exception.ParamName);
         }
 
         [Fact]

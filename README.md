@@ -27,6 +27,7 @@ If VimeoClient is useful to you, consider [supporting the project](#support). â˜
 | Dependency injection and interfaces | `services.AddVimeoClient(...)` from code or configuration; `IVimeo` and an interface for every section to mock the client. See [Dependency injection](#dependency-injection) |
 | Resumable upload | `UploadAsync` uploads a file with the tus approach: chunks, progress, resume after an error or with `ResumeUploadAsync`. See [Upload a video](#upload-a-video) |
 | Rate limits and retry | Optional retry of 429 and transient errors with backoff and `Retry-After`; `GetRateLimit()` reads the `X-RateLimit-*` headers. See [Rate limits and retry](#rate-limits-and-retry) |
+| Typed errors | The methods report the errors in the result; `GetVimeoError()` reads the Vimeo error and `EnsureVimeoSuccess()` throws a `VimeoException` with the status code and the error code. See [Errors](#errors) |
 | Latest Vimeo features | Chapters, animated thumbnails, AI (questions, metadata, dubbing), audio tracks, transcripts, trimming, live scenes and destinations, analytics, webhooks, team custom metadata. See [Videos: chapters, animated thumbnails, AI](#videos-chapters-animated-thumbnails-ai) |
 | Tested | xUnit tests on every target framework against a fake HTTP handler, run on every push and pull request. See [Tests](#tests) |
 
@@ -77,7 +78,7 @@ var client = new Vimeo(new VimeoProperties
     AccessToken = "MyAccessToken",
     ClientSecret = "MyClientSecret",
     ClientId = "MyClientId",
-    ValidCertificates = new List<string>() { "Vimeo certs" } // optional, see Certificates
+    ValidCertificates = new List<string>() { "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678" } // optional, see Certificates
 });
 ```
 
@@ -117,16 +118,33 @@ var client = new Vimeo(new VimeoProperties
 
 ## Package version
 
-The version of the `Mafesoft.VimeoClient` package has three numbers, for example `3.4.0`:
+The version of the `Mafesoft.VimeoClient` package has the form `3.4.X.Y`, for example `3.4.5.1`:
 
-- the first two numbers (`3.4`) identify the Vimeo API version supported by the library;
-- the last number (`0`) is for the fixes of the library released for that Vimeo API version: `3.4.0` is the first release for the Vimeo API 3.4, `3.4.1` the next one, and so on.
+- the first two numbers (`3.4`) identify the Vimeo API version supported by the library, and change only when the
+  library moves to a new Vimeo API version;
+- `X` is the major version of the library for that Vimeo API version: it changes with breaking changes (removed APIs,
+  removed target frameworks, a new major of `Mafesoft.RestClient`), and `Y` starts again from 0;
+- `Y` is for the minor and patch releases: new features, fixes and dependency updates that do not break the existing
+  code. `3.4.5` is the same as `3.4.5.0`.
 
 ## Certificates
 
-- `ValidCertificates` empty: the standard TLS validation is used.
-- `ValidCertificates` set: the certificate must be valid **and** its hash must be in the list (pinning).
-- `Debug = true` skips the validation: use it only in development (default `false`).
+- `ValidCertificates` empty (default): the standard TLS validation is used.
+- `ValidCertificates` set: the certificate must be valid **and** its SHA-1 thumbprint must be in the list (pinning).
+- `SkipCertificateValidation = true` skips the validation, any certificate is accepted: use it only in development
+  (default `false`). It was called `Debug`, which still works and is obsolete.
+
+The thumbprint is the SHA-1 hash of the server certificate of `api.vimeo.com`, as returned by
+`X509Certificate.GetCertHashString()`: 40 hexadecimal characters. Case and `:`, space or `-` separators are ignored, so
+the fingerprint printed by OpenSSL or by the browser can be pasted as it is. To read it:
+
+```shell
+openssl s_client -connect api.vimeo.com:443 -servername api.vimeo.com < /dev/null | openssl x509 -noout -fingerprint -sha1
+```
+
+Vimeo renews its certificates: when the certificate changes and the new thumbprint is not in the list, every request
+fails. Add the new thumbprint before the change (the list can hold the current and the next one), or leave the list
+empty and rely on the standard validation.
 
 ## Dependency injection
 
@@ -218,6 +236,37 @@ if (limit?.Remaining == 0)
   executed twice. Set `RetryNonIdempotentMethods = true` to retry them too.
 - The `Retry-After` header is honored up to 30 seconds. A `429` without it is retried with the backoff delays: use
   `GetRateLimit().Reset` to wait for the end of the window yourself.
+
+## Errors
+
+The API methods do not throw: an HTTP error or an exception (network error, timeout, canceled request, missing access
+token) is in the result. Read the error that Vimeo sent with `GetVimeoError()`, or call `EnsureVimeoSuccess()` to get an
+exception instead:
+
+```c#
+var result = client.Videos.GetSpecificVideo(123);
+if (!result.IsSuccessStatusCode)
+{
+    Error? error = result.GetVimeoError();   // error, developer_message, error_code, link; null if not a Vimeo error
+    Console.WriteLine($"{(int)result.StatusCode}: {error?.ErrorMessage} ({error?.ErrorCode})");
+}
+
+try
+{
+    var video = client.Videos.GetSpecificVideo(123).EnsureVimeoSuccess().Content;
+    var me = (await client.Me.GetTheUserAsync().EnsureVimeoSuccessAsync()).Content;
+}
+catch (VimeoException e)   // HTTP error: StatusCode, ErrorCode, ErrorMessage, DeveloperMessage, Link
+{
+    Console.WriteLine($"{(int)e.StatusCode} {e.ErrorCode}: {e.DeveloperMessage}");
+}
+```
+
+- `EnsureVimeoSuccess()` throws `VimeoException` for an HTTP error status. Without a response (network error, timeout,
+  canceled request) it throws the exception of the result.
+- Without an access token the authenticated requests are not sent and the result has a
+  `VimeoMissingAccessTokenException`. It derives from `ArgumentNullException`, the exception of the previous versions.
+- The error codes are listed in the [Vimeo error codes](https://developer.vimeo.com/api/guides/error-codes) guide.
 
 ## Sections
 

@@ -2,12 +2,12 @@ name: NuGet
 
 # Publishes Mafesoft.VimeoClient and Mafesoft.VimeoClient.Extensions.DependencyInjection (same version):
 # - when a version tag is pushed:
-#     git tag v3.4.3 && git push origin v3.4.3
+#     git tag v3.4.4 && git push origin v3.4.4
 #   the tag must match <Version> in src/VimeoClient/VimeoClient.csproj and in the DependencyInjection project;
 # - manually, from GitHub: Actions > NuGet > Run workflow, on a branch (not on a tag):
 #   - "version" empty: publishes the <Version> of the selected branch;
-#   - "version" filled in (e.g. 3.4.3 or 3.5.0-beta.1): publishes that version, overriding <Version>.
-#   CLI: gh workflow run nuget.yml --ref main -f version=3.4.3
+#   - "version" filled in (e.g. 3.4.4 or 3.5.0-beta.1): publishes that version, overriding <Version>.
+#   CLI: gh workflow run nuget.yml --ref main -f version=3.4.4
 # A tag push also creates the GitHub Release of the tag, with the notes of the matching "## [x.y.z]" section of
 # CHANGELOG.md (the manual run publishes only the package).
 # The tests run on every target framework (Windows) before the package is built and published.
@@ -29,7 +29,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to publish (e.g. 3.4.3 or 3.5.0-beta.1). Empty = the <Version> in the csproj.'
+        description: 'Version to publish (e.g. 3.4.4 or 3.5.0-beta.1). Empty = the <Version> in the csproj.'
         type: string
         required: false
         default: ''
@@ -64,7 +64,7 @@ jobs:
       env:
         INPUT_VERSION: ${{ inputs.version }}
       run: |
-        # Tag push: the version comes from the tag (v3.4.3 -> 3.4.3), the project must match it.
+        # Tag push: the version comes from the tag (v3.4.4 -> 3.4.4), the project must match it.
         # Manual run with the version input: that version overrides <Version> in build and pack.
         # Manual run without it: the <Version> of the project.
         INPUT_VERSION="${INPUT_VERSION// /}"
@@ -90,7 +90,7 @@ jobs:
           VERSION_TO_PUBLISH="$PROJECT_VERSION"
         elif [ -n "$INPUT_VERSION" ]; then
           if [[ ! "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::'$INPUT_VERSION' is not a valid version (expected 3.4.3 or 3.5.0-beta.1)"
+            echo "::error::'$INPUT_VERSION' is not a valid version (expected 3.4.4 or 3.5.0-beta.1)"
             exit 1
           fi
           VERSION_TO_PUBLISH="$INPUT_VERSION"
