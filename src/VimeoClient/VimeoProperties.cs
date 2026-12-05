@@ -53,7 +53,8 @@ namespace Mafesoft.VimeoClient
 
         /// <summary>
         /// The access token sent as Bearer token on each request.
-        /// When it is empty the authenticated requests are not sent and their result has an <see cref="System.ArgumentNullException"/>.
+        /// When it is empty the authenticated requests are not sent and their result has a <see cref="VimeoMissingAccessTokenException"/>
+        /// (an <see cref="System.ArgumentNullException"/>).
         /// </summary>
         public string AccessToken { get; set; }
             = string.Empty;

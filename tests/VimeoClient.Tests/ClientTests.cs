@@ -83,7 +83,9 @@ namespace Mafesoft.VimeoClient.Tests
 
             Assert.Empty(client.Handler.Requests);
             Assert.False(result.IsSuccessStatusCode);
-            Assert.IsType<ArgumentNullException>(result.Exception);
+            var exception = Assert.IsType<VimeoMissingAccessTokenException>(result.Exception);
+            Assert.IsAssignableFrom<ArgumentNullException>(exception); // the exception of the previous versions
+            Assert.Equal("AccessToken", exception.ParamName);
         }
 
         [Fact]
