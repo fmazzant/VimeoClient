@@ -118,10 +118,14 @@ var client = new Vimeo(new VimeoProperties
 
 ## Package version
 
-The version of the `Mafesoft.VimeoClient` package has three numbers, for example `3.4.0`:
+The version of the `Mafesoft.VimeoClient` package has the form `3.4.X.Y`, for example `3.4.5.1`:
 
-- the first two numbers (`3.4`) identify the Vimeo API version supported by the library;
-- the last number (`0`) is for the fixes of the library released for that Vimeo API version: `3.4.0` is the first release for the Vimeo API 3.4, `3.4.1` the next one, and so on.
+- the first two numbers (`3.4`) identify the Vimeo API version supported by the library, and change only when the
+  library moves to a new Vimeo API version;
+- `X` is the major version of the library for that Vimeo API version: it changes with breaking changes (removed APIs,
+  removed target frameworks, a new major of `Mafesoft.RestClient`), and `Y` starts again from 0;
+- `Y` is for the minor and patch releases: new features, fixes and dependency updates that do not break the existing
+  code. `3.4.5` is the same as `3.4.5.0`.
 
 ## Certificates
 

@@ -4,7 +4,38 @@ All notable changes to the `Mafesoft.VimeoClient` packages (`Mafesoft.VimeoClien
 `Mafesoft.VimeoClient.Extensions.DependencyInjection`) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+and the versions have the form `3.4.X.Y`: `3.4` is the Vimeo API version, `X` the major version of the library
+(breaking changes) and `Y` the minor and patch releases (see "Package version" in the README).
+
+## [3.4.4] - 2026-12-05
+
+### Added
+
+- Typed errors: `VimeoException`, with `StatusCode` and the Vimeo error of the response (`ErrorMessage`,
+  `DeveloperMessage`, `ErrorCode`, `Link`). `result.GetVimeoError()` reads the Vimeo error (null if not a Vimeo error),
+  `result.EnsureVimeoSuccess()` and `task.EnsureVimeoSuccessAsync()` throw a `VimeoException` for an HTTP error status,
+  or the exception of the result without a response. The methods still report the errors in the result: the exception
+  is opt-in. ([#22](https://github.com/fmazzant/VimeoClient/issues/22))
+- `VimeoProperties.SkipCertificateValidation`: skips the validation of the server certificate, use it only in
+  development (default `false`). ([#19](https://github.com/fmazzant/VimeoClient/issues/19))
+
+### Changed
+
+- Without an access token the result has a `VimeoMissingAccessTokenException` (an `ArgumentNullException`,
+  `ParamName` `AccessToken`) instead of an `ArgumentNullException` with the message as parameter name.
+  ([#22](https://github.com/fmazzant/VimeoClient/issues/22))
+- `VimeoProperties.ValidCertificates` holds the SHA-1 thumbprints of the certificate (`GetCertHashString()`): the
+  comparison ignores the case and the `:`, space and `-` separators, so the fingerprint printed by OpenSSL or by the
+  browser can be pasted as it is. README: Certificates section with the OpenSSL command and the renewal caveat.
+  ([#19](https://github.com/fmazzant/VimeoClient/issues/19))
+
+- Version scheme `3.4.X.Y`: `3.4` stays the Vimeo API version, `X` is the major version of the library and `Y` the
+  minor and patch releases. The next breaking release is 3.4.5 (not 4.0.0).
+
+### Deprecated
+
+- `VimeoProperties.Debug`: use `SkipCertificateValidation`, which it sets.
+  ([#19](https://github.com/fmazzant/VimeoClient/issues/19))
 
 ## [3.4.3] - 2026-12-03
 
