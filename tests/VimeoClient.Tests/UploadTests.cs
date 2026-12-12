@@ -55,6 +55,9 @@ namespace Mafesoft.VimeoClient.Tests
             /// <summary>For each HEAD (by number), true to answer 503.</summary>
             public Func<int, bool> FailHead { get; set; } = _ => false;
 
+            /// <summary>For each PATCH (by number), the Upload-Offset of its answer (null: the bytes received).</summary>
+            public Func<int, long?> AnsweredOffset { get; set; } = _ => null;
+
             public void Install(FakeVimeo client, string createStatusJson = null, HttpStatusCode createStatus = HttpStatusCode.OK)
             {
                 client.Handler.Respond("/me/videos", createStatusJson ?? $"{{\"uri\":\"/videos/7\",\"upload\":{{\"approach\":\"tus\",\"upload_link\":\"{UploadLink}\"}}}}", createStatus);
@@ -90,7 +93,7 @@ namespace Mafesoft.VimeoClient.Tests
                 }
 
                 Received.AddRange(body);
-                return FakeHttpHandler.Response(HttpStatusCode.NoContent, "", ("Upload-Offset", Received.Count.ToString()));
+                return FakeHttpHandler.Response(HttpStatusCode.NoContent, "", ("Upload-Offset", (AnsweredOffset(Patches) ?? Received.Count).ToString()));
             }
         }
 
@@ -211,6 +214,41 @@ namespace Mafesoft.VimeoClient.Tests
             Assert.True(result.IsCompleted, result.Exception?.Message);
             Assert.Equal(Data(25), server.Received.ToArray());
             Assert.Equal(2, server.Heads);
+        }
+
+        [Fact]
+        public async Task Upload_WhenTheOffsetDoesNotAdvance_StopsAfterTheRetries()
+        {
+            var client = new FakeVimeo();
+            // Every PATCH is accepted, but the server says it still has 0 bytes.
+            var server = new TusServer { Length = 25, AnsweredOffset = _ => 0 };
+            server.Install(client);
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+            var result = await client.Videos.UploadAsync(new MemoryStream(Data(25)), cancellationToken: cancellation.Token);
+
+            Assert.False(result.IsCompleted);
+            Assert.IsType<HttpRequestException>(result.Exception);
+            Assert.Contains("did not advance", result.Exception.Message);
+            Assert.Null(result.StatusCode);
+            Assert.Equal(1 + VimeoVideos.UploadChunkRetries, server.Patches);
+            Assert.Equal(VimeoVideos.UploadChunkRetries, server.Heads);
+        }
+
+        [Fact]
+        public async Task Upload_WhenTheOffsetGoesBack_ReadsTheOffsetAndCompletes()
+        {
+            var client = new FakeVimeo();
+            // The second PATCH is received, but its answer says 5: the HEAD tells the real offset, 20.
+            var server = new TusServer { Length = 25, AnsweredOffset = patch => patch == 2 ? 5 : (long?)null };
+            server.Install(client);
+
+            var result = await client.Videos.UploadAsync(new MemoryStream(Data(25)));
+
+            Assert.True(result.IsCompleted, result.Exception?.Message);
+            Assert.Equal(Data(25), server.Received.ToArray());
+            Assert.Equal(3, server.Patches);
+            Assert.Equal(1, server.Heads);
         }
 
         [Fact]

@@ -274,14 +274,24 @@ namespace Mafesoft.VimeoClient.Common
                             {
                                 if (response.IsSuccessStatusCode && ReadLongHeader(response, "Upload-Offset") is long received)
                                 {
-                                    result.Offset = received;
-                                    progress?.Report(result.Offset);
-                                    failures = 0;
-                                    continue;
-                                }
+                                    if (received > result.Offset)
+                                    {
+                                        result.Offset = received;
+                                        progress?.Report(result.Offset);
+                                        failures = 0;
+                                        continue;
+                                    }
 
-                                result.StatusCode = response.StatusCode;
-                                result.Exception = new HttpRequestException($"The tus upload failed at offset {result.Offset} ({(int)response.StatusCode} {response.ReasonPhrase}).");
+                                    // Accepted, but nothing received: sending the chunk again at once would loop forever.
+                                    result.StatusCode = null;
+                                    result.Exception = new HttpRequestException(
+                                        $"The tus upload did not advance at offset {result.Offset}: the server answered {(int)response.StatusCode} {response.ReasonPhrase} with Upload-Offset {received}.");
+                                }
+                                else
+                                {
+                                    result.StatusCode = response.StatusCode;
+                                    result.Exception = new HttpRequestException($"The tus upload failed at offset {result.Offset} ({(int)response.StatusCode} {response.ReasonPhrase}).");
+                                }
                             }
                         }
                     }
