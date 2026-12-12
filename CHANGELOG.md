@@ -7,6 +7,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the versions have the form `3.4.X.Y`: `3.4` is the Vimeo API version, `X` the major version of the library
 (breaking changes) and `Y` the minor and patch releases (see "Package version" in the README).
 
+## [3.4.4.1] - 2026-12-12
+
+No changes to the public API.
+
+### Fixed
+
+- Upload: the tus upload stopped at the first network blip. After a failed chunk the offset received by Vimeo was read
+  at once, and if that read failed too the upload stopped without using the retries. Now the upload waits after each
+  failure (1 s, then 2 s, 4 s ..., at most 30 s) and a failed read of the offset counts towards
+  `VimeoVideos.UploadChunkRetries` like a failed chunk; `ResumeUploadAsync` retries its first read too.
+  ([#77](https://github.com/fmazzant/VimeoClient/issues/77))
+- Upload: a chunk accepted by the server with an `Upload-Offset` that does not advance was sent again at once, without
+  end. It is now a failure: the upload reads the offset from Vimeo and retries, and stops after
+  `UploadChunkRetries` attempts with an exception that says the upload did not advance.
+  ([#78](https://github.com/fmazzant/VimeoClient/issues/78))
+
 ## [3.4.4] - 2026-12-05
 
 ### Added
