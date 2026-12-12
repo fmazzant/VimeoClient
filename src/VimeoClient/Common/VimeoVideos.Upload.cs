@@ -104,10 +104,31 @@ namespace Mafesoft.VimeoClient.Common
         public static int UploadChunkSize { get; set; } = 8 * 1024 * 1024;
 
         /// <summary>
-        /// How many times in a row a failed chunk is sent again (after reading the offset from Vimeo) before the upload
-        /// stops. 3 by default.
+        /// How many failures in a row the upload tolerates before it stops: a chunk that fails, or the read of the
+        /// offset received by Vimeo that fails. After each failure the upload waits (1 s, then 2 s, 4 s ..., at most 30 s),
+        /// reads the offset from Vimeo and continues from there. 3 by default.
         /// </summary>
         public static int UploadChunkRetries { get; set; } = 3;
+
+        /// <summary>
+        /// The wait after the first failure of the upload; it doubles at each failure in a row, up to <see cref="MaxUploadRetryDelay"/>.
+        /// Internal, so the tests can shorten it.
+        /// </summary>
+        internal static TimeSpan UploadRetryDelay { get; set; } = TimeSpan.FromSeconds(1);
+
+        /// <summary>
+        /// The longest wait between two attempts of the upload.
+        /// </summary>
+        internal static readonly TimeSpan MaxUploadRetryDelay = TimeSpan.FromSeconds(30);
+
+        /// <summary>
+        /// The wait before the attempt that follows the failure number <paramref name="failures"/> (1 for the first).
+        /// </summary>
+        internal static TimeSpan GetUploadRetryDelay(int failures)
+        {
+            var milliseconds = UploadRetryDelay.TotalMilliseconds * Math.Pow(2, Math.Max(0, failures - 1));
+            return milliseconds >= MaxUploadRetryDelay.TotalMilliseconds ? MaxUploadRetryDelay : TimeSpan.FromMilliseconds(milliseconds);
+        }
 
         /// <summary>
         /// Uploads a video file with the resumable tus approach: creates the video, sends the file in chunks
@@ -211,12 +232,21 @@ namespace Mafesoft.VimeoClient.Common
 
                     if (readOffset)
                     {
-                        var offset = await ReadUploadOffsetAsync(client, result, cancellationToken).ConfigureAwait(false);
-                        if (offset == null)
+                        var read = await ReadUploadOffsetAsync(client, result, cancellationToken).ConfigureAwait(false);
+                        if (read == OffsetRead.WrongSize)
                         {
-                            return;
+                            return; // Another file: retrying does not help.
                         }
-                        result.Offset = offset.Value;
+                        if (read == OffsetRead.Failed)
+                        {
+                            // A failed read counts as a failure too: a network blip often breaks the chunk and the read after it.
+                            if (++failures > UploadChunkRetries)
+                            {
+                                return;
+                            }
+                            await Task.Delay(GetUploadRetryDelay(failures), cancellationToken).ConfigureAwait(false);
+                            continue;
+                        }
                         progress?.Report(result.Offset);
                         readOffset = false;
                     }
@@ -264,11 +294,12 @@ namespace Mafesoft.VimeoClient.Common
                         result.Exception = ex; // timeout of the HttpClient
                     }
 
-                    // The chunk failed: ask Vimeo how much it received, then continue from there.
+                    // The chunk failed: wait, ask Vimeo how much it received, then continue from there.
                     if (++failures > UploadChunkRetries)
                     {
                         return;
                     }
+                    await Task.Delay(GetUploadRetryDelay(failures), cancellationToken).ConfigureAwait(false);
                     readOffset = true;
                 }
             }
@@ -293,8 +324,20 @@ namespace Mafesoft.VimeoClient.Common
             return read;
         }
 
-        // HEAD on the upload link: the bytes received by Vimeo (Upload-Offset); null when the request fails.
-        private static async Task<long?> ReadUploadOffsetAsync(HttpClient client, VimeoUploadResult result, CancellationToken cancellationToken)
+        private enum OffsetRead
+        {
+            /// <summary>The offset has been read into <see cref="VimeoUploadResult.Offset"/>.</summary>
+            Read,
+
+            /// <summary>The request failed (network error, timeout, error status): it can be retried.</summary>
+            Failed,
+
+            /// <summary>The upload link expects another size: the stream is not the file of the upload.</summary>
+            WrongSize,
+        }
+
+        // HEAD on the upload link: the bytes received by Vimeo (Upload-Offset), set in result.Offset.
+        private static async Task<OffsetRead> ReadUploadOffsetAsync(HttpClient client, VimeoUploadResult result, CancellationToken cancellationToken)
         {
             try
             {
@@ -308,26 +351,27 @@ namespace Mafesoft.VimeoClient.Common
                             if (ReadLongHeader(response, "Upload-Length") is long length && length != result.Size)
                             {
                                 result.Exception = new InvalidOperationException($"The upload link expects {length} bytes, the stream has {result.Size}.");
-                                return null;
+                                return OffsetRead.WrongSize;
                             }
-                            return offset;
+                            result.Offset = offset;
+                            return OffsetRead.Read;
                         }
 
                         result.StatusCode = response.StatusCode;
                         result.Exception = new HttpRequestException($"The offset of the tus upload could not be read ({(int)response.StatusCode} {response.ReasonPhrase}).");
-                        return null;
+                        return OffsetRead.Failed;
                     }
                 }
             }
             catch (HttpRequestException ex)
             {
                 result.Exception = ex;
-                return null;
+                return OffsetRead.Failed;
             }
             catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
             {
                 result.Exception = ex;
-                return null;
+                return OffsetRead.Failed;
             }
         }
 
