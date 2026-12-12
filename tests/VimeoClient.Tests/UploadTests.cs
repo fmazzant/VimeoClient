@@ -22,17 +22,20 @@ namespace Mafesoft.VimeoClient.Tests
 
         private readonly int chunkSize = VimeoVideos.UploadChunkSize;
         private readonly int chunkRetries = VimeoVideos.UploadChunkRetries;
+        private readonly TimeSpan retryDelay = VimeoVideos.UploadRetryDelay;
 
         public UploadTests()
         {
             VimeoVideos.UploadChunkSize = 10;
             VimeoVideos.UploadChunkRetries = 2;
+            VimeoVideos.UploadRetryDelay = TimeSpan.Zero;
         }
 
         public void Dispose()
         {
             VimeoVideos.UploadChunkSize = chunkSize;
             VimeoVideos.UploadChunkRetries = chunkRetries;
+            VimeoVideos.UploadRetryDelay = retryDelay;
         }
 
         private static byte[] Data(int length) => Enumerable.Range(0, length).Select(i => (byte)i).ToArray();
@@ -49,6 +52,9 @@ namespace Mafesoft.VimeoClient.Tests
             public int Heads { get; private set; }
             public Func<int, int?> Fail { get; set; } = _ => null;
 
+            /// <summary>For each HEAD (by number), true to answer 503.</summary>
+            public Func<int, bool> FailHead { get; set; } = _ => false;
+
             public void Install(FakeVimeo client, string createStatusJson = null, HttpStatusCode createStatus = HttpStatusCode.OK)
             {
                 client.Handler.Respond("/me/videos", createStatusJson ?? $"{{\"uri\":\"/videos/7\",\"upload\":{{\"approach\":\"tus\",\"upload_link\":\"{UploadLink}\"}}}}", createStatus);
@@ -61,6 +67,10 @@ namespace Mafesoft.VimeoClient.Tests
                 if (request.Method == HttpMethod.Head)
                 {
                     Heads++;
+                    if (FailHead(Heads))
+                    {
+                        return FakeHttpHandler.Response(HttpStatusCode.ServiceUnavailable);
+                    }
                     return FakeHttpHandler.Response(HttpStatusCode.OK, "", ("Upload-Offset", Received.Count.ToString()), ("Upload-Length", Length.ToString()));
                 }
 
@@ -153,6 +163,85 @@ namespace Mafesoft.VimeoClient.Tests
             Assert.True(resumed.IsCompleted, resumed.Exception?.Message);
             Assert.Null(resumed.Creation);
             Assert.Equal(data, server.Received.ToArray());
+        }
+
+        [Fact]
+        public async Task Upload_WhenTheChunkAndTheOffsetReadFailTogether_RetriesAndCompletes()
+        {
+            var client = new FakeVimeo();
+            // A blip: the second PATCH fails, and so does the HEAD sent after it.
+            var server = new TusServer { Length = 25, Fail = patch => patch == 2 ? 0 : (int?)null, FailHead = head => head == 1 };
+            server.Install(client);
+
+            var result = await client.Videos.UploadAsync(new MemoryStream(Data(25)));
+
+            Assert.True(result.IsCompleted, result.Exception?.Message);
+            Assert.Null(result.Exception);
+            Assert.Equal(Data(25), server.Received.ToArray());
+            Assert.Equal(2, server.Heads);
+        }
+
+        [Fact]
+        public async Task Upload_WhenTheOffsetCannotBeRead_StopsAfterTheRetries()
+        {
+            var client = new FakeVimeo();
+            var server = new TusServer { Length = 25, Fail = patch => patch == 2 ? 0 : (int?)null, FailHead = _ => true };
+            server.Install(client);
+
+            var result = await client.Videos.UploadAsync(new MemoryStream(Data(25)));
+
+            // The failed chunk, then failed reads of the offset: the retries count them all.
+            Assert.False(result.IsCompleted);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, result.StatusCode);
+            Assert.IsType<HttpRequestException>(result.Exception);
+            Assert.Equal(2, server.Patches);
+            Assert.Equal(VimeoVideos.UploadChunkRetries, server.Heads);
+        }
+
+        [Fact]
+        public async Task Resume_WhenTheFirstOffsetReadFails_Retries()
+        {
+            var client = new FakeVimeo();
+            var server = new TusServer { Length = 25, FailHead = head => head == 1 };
+            server.Received.AddRange(Data(12));
+            server.Install(client);
+
+            var result = await client.Videos.ResumeUploadAsync(UploadLink, new MemoryStream(Data(25)));
+
+            Assert.True(result.IsCompleted, result.Exception?.Message);
+            Assert.Equal(Data(25), server.Received.ToArray());
+            Assert.Equal(2, server.Heads);
+        }
+
+        [Fact]
+        public void RetryDelay_DoublesAtEachFailure_UpToThirtySeconds()
+        {
+            VimeoVideos.UploadRetryDelay = TimeSpan.FromSeconds(1);
+
+            Assert.Equal(TimeSpan.FromSeconds(1), VimeoVideos.GetUploadRetryDelay(1));
+            Assert.Equal(TimeSpan.FromSeconds(2), VimeoVideos.GetUploadRetryDelay(2));
+            Assert.Equal(TimeSpan.FromSeconds(4), VimeoVideos.GetUploadRetryDelay(3));
+            Assert.Equal(TimeSpan.FromSeconds(16), VimeoVideos.GetUploadRetryDelay(5));
+            Assert.Equal(TimeSpan.FromSeconds(30), VimeoVideos.GetUploadRetryDelay(6));
+            Assert.Equal(TimeSpan.FromSeconds(30), VimeoVideos.GetUploadRetryDelay(100));
+        }
+
+        [Fact]
+        public async Task Upload_CancelledWhileWaitingToRetry_ReportsTheCancellation()
+        {
+            VimeoVideos.UploadRetryDelay = TimeSpan.FromSeconds(30);
+            var client = new FakeVimeo();
+            var server = new TusServer { Length = 25, Fail = patch => patch == 2 ? 0 : (int?)null };
+            server.Install(client);
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+
+            var result = await client.Videos.UploadAsync(new MemoryStream(Data(25)), cancellationToken: cancellation.Token);
+
+            Assert.False(result.IsCompleted);
+            Assert.IsAssignableFrom<OperationCanceledException>(result.Exception);
+            Assert.Equal(0, server.Heads);
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), watch.Elapsed.ToString());
         }
 
         [Fact]

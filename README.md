@@ -204,8 +204,9 @@ else
 - `UploadAsync(Stream, ...)` uploads a seekable stream (a file or a memory stream) from its current position.
 - It does not throw for HTTP errors: `IsCompleted`, `Offset`, `StatusCode` and `Exception` tell what happened, and
   `Creation` is the result of the request that created the video.
-- The chunks are 8 MB (`VimeoVideos.UploadChunkSize`); a failed chunk is sent again up to 3 times in a row
-  (`VimeoVideos.UploadChunkRetries`), each time from the offset received by Vimeo.
+- The chunks are 8 MB (`VimeoVideos.UploadChunkSize`). The upload tolerates up to 3 failures in a row
+  (`VimeoVideos.UploadChunkRetries`), of a chunk or of the read of the offset received by Vimeo: after each one it
+  waits (1 s, 2 s, 4 s ..., at most 30 s), reads the offset and continues from there.
 - The chunks go to the upload link (the Vimeo upload servers) with the standard TLS validation: `ValidCertificates`
   pins the certificates of the API end point only.
 
