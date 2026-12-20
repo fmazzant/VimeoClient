@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the versions have the form `3.4.X.Y`: `3.4` is the Vimeo API version, `X` the major version of the library
 (breaking changes) and `Y` the minor and patch releases (see "Package version" in the README).
 
+## [3.4.4.2] - 2026-12-20
+
+No changes to the library code: same features as 3.4.4.1.
+
+### Changed
+
+- `Mafesoft.RestClient` 3.2.2 (was 3.2.1). Microsoft.Extensions stays at 10.0.15, the version it brings.
+
 ## [3.4.4.1] - 2026-12-12
 
 No changes to the public API.
