@@ -5,11 +5,13 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/fmazzant/VimeoClient/ci.yml?branch=main&style=flat-square&label=build)](https://github.com/fmazzant/VimeoClient/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](https://github.com/fmazzant/VimeoClient/blob/main/LICENSE)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/fmazzant/VimeoClient/codeql.yml?branch=main&style=flat-square&label=codeql)](https://github.com/fmazzant/VimeoClient/actions/workflows/codeql.yml)
-[![.NET](https://img.shields.io/badge/.NET-10%20%7C%208%20%7C%20Standard%202.1%20%7C%20Standard%202.0%20%7C%20Framework%204.6.2%2B-512BD4?style=flat-square)](#)
+[![.NET](https://img.shields.io/badge/.NET-10%20%7C%208%20%7C%20Standard%202.1%20%7C%20Standard%202.0%20%7C%20Framework%204.6.2%2B-512BD4?style=flat-square)](#requirements)
 
 [![Mafe.VimeoClient downloads](https://img.shields.io/badge/Mafe.VimeoClient%20downloads-2.1k-lightgrey?style=flat-square)](https://www.nuget.org/packages/Mafe.VimeoClient)
 
 VimeoClient is an extensible .NET wrapper for the [Vimeo API 3.4](https://developer.vimeo.com/api/reference). It is built on [Mafesoft.RestClient](https://www.nuget.org/packages/Mafesoft.RestClient) and covers every operation of the Vimeo API 3.4 OpenAPI specification with typed methods, models and parameters.
+
+The changes of every release are listed in the [CHANGELOG](https://github.com/fmazzant/VimeoClient/blob/main/CHANGELOG.md).
 
 If VimeoClient is useful to you, consider [supporting the project](#support). ☕
 
@@ -61,6 +63,10 @@ The library is published on NuGet: [Mafesoft.VimeoClient](https://www.nuget.org/
 ```shell
 dotnet add package Mafesoft.VimeoClient
 ```
+
+To register the client in the dependency injection container, add also
+[Mafesoft.VimeoClient.Extensions.DependencyInjection](https://www.nuget.org/packages/Mafesoft.VimeoClient.Extensions.DependencyInjection)
+(see [Dependency injection](#dependency-injection)).
 
 > **Migrating from `Mafe.VimeoClient`**: since version 3.4.0 the package is `Mafesoft.VimeoClient`
 > and the namespaces start with `Mafesoft.VimeoClient` (for example `Mafesoft.VimeoClient.Model`).
@@ -526,4 +532,4 @@ A star on GitHub, a bug report or a pull request help too. Thank you!
 
 ## License
 
-VimeoClient is released under the [MIT License](LICENSE).
+VimeoClient is released under the [MIT License](https://github.com/fmazzant/VimeoClient/blob/main/LICENSE).
