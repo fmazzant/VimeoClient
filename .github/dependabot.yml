@@ -1,12 +1,14 @@
 # Dependabot version updates.
+#
+# Minor and patch updates of NuGet arrive grouped in one weekly pull request; majors are ignored
+# (they are done by hand). The directories are globs, so a new project is covered without touching this file.
 version: 2
 updates:
   - package-ecosystem: nuget
     directories:
-      - "/src/VimeoClient"
-      - "/tests/VimeoClient.Tests"
-      - "/tests/VimeoClient.IntegrationTests"
-      - "/samples/VimeoClientSampleApp"
+      - "/src/*"
+      - "/tests/*"
+      - "/samples/*"
     schedule:
       interval: weekly
       day: monday
